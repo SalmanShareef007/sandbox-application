@@ -1,15 +1,34 @@
-@description('API managed identity principal ID for RBAC role assignments')
-param apiIdentityPrincipalId string
 
-@description('Worker managed identity principal ID for RBAC role assignments')
-param workerIdentityPrincipalId string
+@description('Name of the customer Storage Account used for Terraform state')
+param storageAccountName string
 
-// Role definition IDs (for reference - actual assignments would be in app modules)
-var acrPullRoleId = '7f951dda-4355-481f-80cc-630798466c7d'
-var postgresFlexibleServerDatabaseUserRoleId = '1e6dd4dc-fab2-408e-9b9d-9b5177172919'
+@description('Principal ID of the worker User-Assigned Managed Identity')
+param terraformPrincipalId string
 
-output acrPullRoleId string = acrPullRoleId
-output postgresUserRoleId string = postgresFlexibleServerDatabaseUserRoleId
-output apiIdentityPrincipalId string = apiIdentityPrincipalId
-output workerIdentityPrincipalId string = workerIdentityPrincipalId
+resource storageAccount 'Microsoft.Storage/storageAccounts@2023-01-01' existing = {
+  name: storageAccountName
+}
 
+var storageBlobDataContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+
+resource terraformStorageRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(
+    storageAccount.id,
+    terraformPrincipalId,
+    storageBlobDataContributorRoleId
+  )
+  scope: storageAccount
+  properties: {
+    roleDefinitionId: subscriptionResourceId(
+      'Microsoft.Authorization/roleDefinitions',
+      storageBlobDataContributorRoleId
+    )
+    principalId: terraformPrincipalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+output storageAccountId string = storageAccount.id
+output terraformPrincipalId string = terraformPrincipalId
+output assignedRole string = 'Storage Blob Data Contributor'
+output roleAssignmentId string = terraformStorageRoleAssignment.id

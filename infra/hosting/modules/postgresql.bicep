@@ -1,4 +1,5 @@
-﻿@description('Azure region for resource deployment')
+﻿
+@description('Azure region for resource deployment')
 param location string
 
 @description('PostgreSQL Flexible Server name')
@@ -14,13 +15,13 @@ param adminUsername string
 @secure()
 param adminPassword string
 
-@description('PostgreSQL SKU name (e.g., Standard_B2ms for Burstable, Standard_D2s_v3 for GeneralPurpose)')
-param skuName string = 'Standard_B2ms'
+@description('PostgreSQL SKU name')
+param skuName string = 'Standard_D2ds_v4'
 
-@description('Storage size in GB (must be between 32-16384 for Premium SSD, min 5 acceptable for initial setup)')
-@minValue(5)
+@description('Storage size in GB')
+@minValue(32)
 @maxValue(16384)
-param storageSizeGB int = 5
+param storageSizeGB int = 32
 
 @description('Backup retention days')
 @minValue(7)
@@ -30,11 +31,14 @@ param backupRetentionDays int = 7
 @description('Enable geo-redundant backups')
 param geoRedundantBackup bool = false
 
+@description('Approved public IPv4 firewall rules')
+param firewallRules array = []
+
 @description('Resource tags')
 param tags object = {}
 
-// Deploy PostgreSQL Flexible Server
-resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2023-12-01-preview' = {
+// Deploy PostgreSQL Flexible Server with public networking
+resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2026-10-01' = {
   name: serverName
   location: location
   tags: tags
@@ -45,6 +49,7 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2023-12-01-pr
   properties: {
     administratorLogin: adminUsername
     administratorLoginPassword: adminPassword
+    version: '18'
     storage: {
       storageSizeGB: storageSizeGB
     }
@@ -52,18 +57,15 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2023-12-01-pr
       backupRetentionDays: backupRetentionDays
       geoRedundantBackup: geoRedundantBackup ? 'Enabled' : 'Disabled'
     }
-    network: {
-      delegatedSubnetResourceId: null
-      privateDnsZoneArmResourceId: null
-    }
+    network: {}
     highAvailability: {
       mode: 'Disabled'
     }
   }
 }
 
-// Create database
-resource database 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2023-12-01-preview' = {
+// Child operations on a flexible server must run one at a time, otherwise ARM returns ServerIsBusy.
+resource database 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2026-10-01' = {
   parent: postgresServer
   name: databaseName
   properties: {
@@ -72,15 +74,30 @@ resource database 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2023-12-0
   }
 }
 
-// Server configuration for connection pooling and performance
-resource serverConfig 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2023-12-01-preview' = {
+resource serverConfig 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2026-10-01' = {
   parent: postgresServer
   name: 'max_connections'
   properties: {
     value: '100'
     source: 'user-override'
   }
+  dependsOn: [
+    database
+  ]
 }
+
+@batchSize(1)
+resource postgresFirewallRules 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2022-12-01' = [for rule in firewallRules: {
+  parent: postgresServer
+  name: rule.name
+  properties: {
+    startIpAddress: rule.startIpAddress
+    endIpAddress: rule.endIpAddress
+  }
+  dependsOn: [
+    serverConfig
+  ]
+}]
 
 output serverId string = postgresServer.id
 output serverName string = postgresServer.name

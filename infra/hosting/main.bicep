@@ -1,128 +1,228 @@
+
 targetScope = 'resourceGroup'
 
 @description('Azure region for resource deployment')
 param location string = resourceGroup().location
 
-@description('Environment name suffix (3-8 lowercase alphanumeric)')
+@description('Environment name suffix, such as dev or prod')
 param suffix string
 
-@description('Image tag for container deployments (yyyyMMddHHmmss format)')
-param imageTag string = '20261125'
+@description('Image tag for container deployments')
+param imageTag string = 'latest'
+
+@description('Customer name. Images are pulled from <customer>/sandbox-*; leave empty to use the unprefixed images.')
+param customer string = ''
 
 @description('Database administrator username')
-param dbAdminUser string
+param dbAdminUser string = 'sandboxadmin'
 
-@description('Database administrator password')
+@description('Database administrator password. Generated per deployment; the app reads it from Key Vault.')
 @secure()
-param dbAdminPassword string
+param dbAdminPassword string = '${newGuid()}${toUpper(uniqueString(newGuid()))}a1!'
 
-@description('Source ACR registry URL (your ACR where images are stored)')
+@description('Source ACR registry URL')
 param sourceAcrUrl string = 'acrsbxdev7e76e808.azurecr.io'
 
-@description('ACR token username (read-only access)')
+@description('ACR repository token username')
 param acrTokenUsername string
 
-@description('ACR token password (read-only access)')
+@description('ACR repository token password')
 @secure()
 param acrTokenPassword string
 
-@description('Container Apps: Minimum replicas')
-@minValue(1)
-@maxValue(30)
-param minReplicas int = 1
+// Application configuration
+@description('Application environment')
+param appEnv string = 'production'
 
-@description('Container Apps: Maximum replicas')
-@minValue(1)
-@maxValue(30)
-param maxReplicas int = 3
+@description('Entra Tenant ID')
+param entraTenantId string
 
+@description('Entra Client ID')
+param entraClientId string
+
+@description('Entra API Audience')
+param entraApiAudience string
+
+@description('Subscription where Terraform creates sandboxes. Defaults to the deployment subscription.')
+param azureSubscriptionId string = subscription().subscriptionId
+
+@description('Service principal client ID used by Terraform and the Azure SDK')
+param armClientId string
+
+@description('Service principal client secret')
+@secure()
+param armClientSecret string
+
+@description('Service principal tenant ID')
+param armTenantId string
+
+@description('Service principal object ID, used to grant it access to the state storage. Leave empty to assign it manually.')
+param armPrincipalId string = ''
+
+@description('Terraform enabled')
+param terraformEnabled bool = true
+
+@description('Terraform state key')
+param terraformStateKey string = 'dev.tfstate'
+
+@description('Application Insights connection string')
+@secure()
+param appInsightsConnString string = ''
+
+@description('PostgreSQL database name')
+param dbName string = 'sandboxDB'
+
+// 0.0.0.0-0.0.0.0 is the Azure-services rule: it lets every Azure resource (in any tenant) reach the server,
+// which is needed while the API and worker have no fixed outbound IPs. Replace it with the approved egress IPs
+// (or private networking) for stricter environments.
+@description('PostgreSQL firewall rules')
+param postgresFirewallRules array = [
+  {
+    name: 'AllowAzureServices'
+    startIpAddress: '0.0.0.0'
+    endIpAddress: '0.0.0.0'
+  }
+]
+
+// Resource tags
 var tags = {
   Application: 'sandbox'
-  Environment: 'dev'
+  Environment: suffix
   ManagedBy: 'Bicep'
 }
 
-var storageAccountName = 'stgsbxprod'
-var postgresServerName = 'psql-sbx-prod'
-var containerAppsEnvName = 'app-sbx-worker-prod'
-var appServicePlanName = 'asp-sbx-prod'
-var apiAppServiceName = 'app-sbx-api-prod'
-var uiAppServiceName = 'app-sbx-ui-prod'
-var containerRegistryName = 'acrsbxprod'
-var keyVaultName = 'kv-sbx-prod'
-var postgresDatabaseName = 'sandboxDB'
+// Resource naming
+var resourceSuffix = uniqueString(resourceGroup().id, suffix)
 
-// API image: sandbox-api:latest from source ACR
-var apiImageUrl = '${sourceAcrUrl}/sandbox-api:${imageTag}'
-// UI image: sandbox-ui:latest from source ACR
-var uiImageUrl = '${sourceAcrUrl}/sandbox-ui:${imageTag}'
+var storageAccountName = 'stgsbx${resourceSuffix}'
 
-// Deploy managed identities for API and Worker
+// Terraform state lives in the storage account this template deploys (container 'tfstate').
+var terraformStateSubscriptionId = subscription().subscriptionId
+var terraformStateResourceGroup = resourceGroup().name
+var terraformStateStorageAccount = storageAccountName
+var terraformStateContainer = 'tfstate'
+var postgresServerName = 'psql-sbx-${resourceSuffix}'
+var containerAppsEnvName = 'cae-sbx-${resourceSuffix}'
+var workerAppName = 'app-sbx-worker-${resourceSuffix}'
+var appServicePlanName = 'asp-sbx-${resourceSuffix}'
+var apiAppServiceName = 'app-sbx-api-${resourceSuffix}'
+var uiAppServiceName = 'app-sbx-ui-${resourceSuffix}'
+var keyVaultName = 'kv-sbx-${resourceSuffix}'
+
+var postgresDatabaseName = dbName
+
+// Hostnames are deterministic, so the API, worker and UI can reference each other without a circular dependency.
+var uiHostname = '${uiAppServiceName}.azurewebsites.net'
+var uiBaseUrl = 'https://${uiHostname}'
+
+// Container image references
+var imagePrefix = empty(customer) ? '' : '${toLower(customer)}/'
+var apiImageUrl = '${sourceAcrUrl}/${imagePrefix}sandbox-api:${imageTag}'
+var uiImageUrl = '${sourceAcrUrl}/${imagePrefix}sandbox-ui:${imageTag}'
+
+// 1. Managed identities
+
 module apiIdentity './modules/managed-identity.bicep' = {
-  name: 'api-identity-${uniqueString(resourceGroup().id)}'
+  name: 'api-identity-${resourceSuffix}'
   params: {
-    name: 'id-api-${suffix}'
     location: location
+    name: 'id-api-sbx-${resourceSuffix}'
+    tags: tags
+  }
+}
+
+module uiIdentity './modules/managed-identity.bicep' = {
+  name: 'ui-identity-${resourceSuffix}'
+  params: {
+    location: location
+    name: 'id-ui-sbx-${resourceSuffix}'
     tags: tags
   }
 }
 
 module workerIdentity './modules/managed-identity.bicep' = {
-  name: 'worker-identity-${uniqueString(resourceGroup().id)}'
+  name: 'worker-identity-${resourceSuffix}'
   params: {
-    name: 'id-worker-${suffix}'
     location: location
+    name: 'id-worker-sbx-${resourceSuffix}'
     tags: tags
   }
 }
 
-// Deploy storage account for logs
+// 2. Storage account
+
 module storageAccount './modules/storage.bicep' = {
-  name: 'storage-${uniqueString(resourceGroup().id)}'
+  name: 'storage-${resourceSuffix}'
   params: {
-    name: storageAccountName
     location: location
+    name: storageAccountName
     tags: tags
   }
 }
 
-// Deploy PostgreSQL Flexible Server with restricted public access
+// 3. Key Vault
+
+module keyVault './modules/key-vault.bicep' = {
+  name: 'keyvault-${resourceSuffix}'
+  params: {
+    location: location
+    vaultName: keyVaultName
+    tags: tags
+    apiIdentityPrincipalId: apiIdentity.outputs.principalId
+    uiIdentityPrincipalId: uiIdentity.outputs.principalId
+    workerIdentityPrincipalId: workerIdentity.outputs.principalId
+  }
+}
+
+// 4. PostgreSQL
+
 module postgresDatabase './modules/postgresql.bicep' = {
-  name: 'postgres-${uniqueString(resourceGroup().id)}'
+  name: 'postgres-${resourceSuffix}'
   params: {
     location: location
     serverName: postgresServerName
     databaseName: postgresDatabaseName
     adminUsername: dbAdminUser
     adminPassword: dbAdminPassword
+    firewallRules: postgresFirewallRules
     tags: tags
   }
 }
 
-// Deploy Container Apps environment
-module containerAppsEnvironment './modules/container-apps.bicep' = {
-  name: 'cae-${uniqueString(resourceGroup().id)}'
+// 5. Key Vault secrets
+
+module keyVaultSecrets './modules/key-vault-secrets.bicep' = {
+  name: 'keyvault-secrets-${resourceSuffix}'
   params: {
-    location: location
-    envName: containerAppsEnvName
+    vaultName: keyVaultName
+    dbAdminUsername: dbAdminUser
+    dbAdminPassword: dbAdminPassword
+    dbHost: postgresDatabase.outputs.serverFqdn
+    dbName: postgresDatabaseName
+    armClientSecret: armClientSecret
+    acrTokenUsername: acrTokenUsername
+    acrTokenPassword: acrTokenPassword
+    appInsightsConnString: appInsightsConnString
+  }
+  dependsOn: [
+    keyVault
+  ]
+}
+
+// 6. Terraform state storage permission (worker identity, by principal object ID)
+
+module roleAssignments './modules/role-assignments.bicep' = if (terraformEnabled && !empty(armPrincipalId)) {
+  name: 'terraform-storage-role-${resourceSuffix}'
+  params: {
     storageAccountName: storageAccount.outputs.name
-    tags: tags
+    terraformPrincipalId: armPrincipalId
   }
 }
 
-// Deploy Container Registry
-module containerRegistry './modules/acr.bicep' = {
-  name: 'acr-${uniqueString(resourceGroup().id)}'
-  params: {
-    location: location
-    registryName: containerRegistryName
-    tags: tags
-  }
-}
+// 7. API and UI App Services
 
-// Deploy App Service Plan and App Services (API + UI)
 module appService './modules/app-service.bicep' = {
-  name: 'appservice-${uniqueString(resourceGroup().id)}'
+  name: 'appservice-${resourceSuffix}'
   params: {
     location: location
     planName: appServicePlanName
@@ -132,73 +232,79 @@ module appService './modules/app-service.bicep' = {
     uiImageUrl: uiImageUrl
     acrUrl: sourceAcrUrl
     acrUsername: acrTokenUsername
-    acrPassword: acrTokenPassword
+    keyVaultUri: keyVault.outputs.vaultUri
+    apiIdentityId: apiIdentity.outputs.id
+    armClientId: armClientId
+    armTenantId: armTenantId
+    uiIdentityId: uiIdentity.outputs.id
+    appEnv: appEnv
+    environmentSuffix: suffix
+    entraTenantId: entraTenantId
+    entraClientId: entraClientId
+    entraApiAudience: entraApiAudience
+    azureSubscriptionId: azureSubscriptionId
+    hasAppInsights: !empty(appInsightsConnString)
+    terraformEnabled: terraformEnabled
+    terraformStateSubscriptionId: terraformStateSubscriptionId
+    terraformStateResourceGroup: terraformStateResourceGroup
+    terraformStateStorageAccount: terraformStateStorageAccount
+    terraformStateContainer: terraformStateContainer
+    terraformStateKey: terraformStateKey
     tags: tags
   }
+  dependsOn: [
+    keyVaultSecrets
+  ]
 }
 
-// Deploy role assignments for managed identities
-module roleAssignments './modules/role-assignments.bicep' = {
-  name: 'roles-${uniqueString(resourceGroup().id)}'
-  params: {
-    apiIdentityPrincipalId: apiIdentity.outputs.principalId
-    workerIdentityPrincipalId: workerIdentity.outputs.principalId
-  }
-}
+// 8. Worker Container App
 
-// Deploy Key Vault for storing secrets
-module keyVault './modules/key-vault.bicep' = {
-  name: 'keyvault-${uniqueString(resourceGroup().id)}'
+module containerAppsEnvironment './modules/container-apps.bicep' = {
+  name: 'container-apps-${resourceSuffix}'
   params: {
     location: location
-    vaultName: keyVaultName
+    envName: containerAppsEnvName
+    workerAppName: workerAppName
+    acrServer: sourceAcrUrl
+    acrUsername: acrTokenUsername
+    workerImageUrl: '${sourceAcrUrl}/${imagePrefix}sandbox-worker:${imageTag}'
+    keyVaultUri: keyVault.outputs.vaultUri
+    workerIdentityId: workerIdentity.outputs.id
+    armClientId: armClientId
+    armTenantId: armTenantId
+    appEnv: appEnv
+    entraTenantId: entraTenantId
+    entraClientId: entraClientId
+    entraApiAudience: entraApiAudience
+    corsOrigins: '["${uiBaseUrl}"]'
+    frontendBaseUrl: uiBaseUrl
+    azureSubscriptionId: azureSubscriptionId
+    hasAppInsights: !empty(appInsightsConnString)
+    terraformEnabled: terraformEnabled
+    environmentSuffix: suffix
+    terraformStateSubscriptionId: terraformStateSubscriptionId
+    terraformStateResourceGroup: terraformStateResourceGroup
+    terraformStateStorageAccount: terraformStateStorageAccount
+    terraformStateContainer: terraformStateContainer
+    terraformStateKey: terraformStateKey
     tags: tags
-    dbAdminUsername: dbAdminUser
-    dbAdminPassword: dbAdminPassword
-    apiAppServicePrincipalId: appService.outputs.apiAppServicePrincipalId
-    uiAppServicePrincipalId: appService.outputs.uiAppServicePrincipalId
   }
+  dependsOn: [
+    keyVaultSecrets
+  ]
 }
 
-// Initialize PostgreSQL database (create tables and seed data)
-module databaseInit './modules/database-init.bicep' = {
-  name: 'db-init-${uniqueString(resourceGroup().id)}'
-  params: {
-    postgresServerFqdn: postgresDatabase.outputs.serverFqdn
-    postgresServerName: postgresDatabase.outputs.serverName
-    postgresDatabaseName: postgresDatabaseName
-    dbAdminUser: dbAdminUser
-    dbAdminPassword: dbAdminPassword
-    location: location
-  }
-}
+// Outputs
 
-output apiIdentityId string = apiIdentity.outputs.id
-output apiIdentityPrincipalId string = apiIdentity.outputs.principalId
-output workerIdentityId string = workerIdentity.outputs.id
-output workerIdentityPrincipalId string = workerIdentity.outputs.principalId
-output storageAccountId string = storageAccount.outputs.id
-output storageAccountName string = storageAccount.outputs.name
-output postgresServerId string = postgresDatabase.outputs.serverId
-output postgresServerName string = postgresDatabase.outputs.serverName
+output apiAppServiceUrl string = appService.outputs.apiAppServiceHostname
+output uiAppServiceUrl string = appService.outputs.uiAppServiceHostname
+output entraRedirectUri string = '${uiBaseUrl}/login'
+output keyVaultUri string = keyVault.outputs.vaultUri
 output postgresServerFqdn string = postgresDatabase.outputs.serverFqdn
-output postgresDatabaseName string = postgresDatabaseName
-output containerAppsEnvId string = containerAppsEnvironment.outputs.environmentId
-output containerAppsEnvName string = containerAppsEnvironment.outputs.environmentName
-output containerRegistryId string = containerRegistry.outputs.registryId
-output containerRegistryName string = containerRegistry.outputs.registryName
-output containerRegistryLoginServer string = containerRegistry.outputs.loginServer
-output appServicePlanId string = appService.outputs.appServicePlanId
-output appServicePlanName string = appService.outputs.appServicePlanName
-output apiAppServiceId string = appService.outputs.apiAppServiceId
-output apiAppServiceName string = appService.outputs.apiAppServiceName
-output apiAppServiceHostname string = appService.outputs.apiAppServiceHostname
-output apiAppServicePrincipalId string = appService.outputs.apiAppServicePrincipalId
-output uiAppServiceId string = appService.outputs.uiAppServiceId
-output uiAppServiceName string = appService.outputs.uiAppServiceName
-output uiAppServiceHostname string = appService.outputs.uiAppServiceHostname
-output uiAppServicePrincipalId string = appService.outputs.uiAppServicePrincipalId
-output keyVaultId string = keyVault.outputs.keyVaultId
-output keyVaultName string = keyVault.outputs.keyVaultName
-output keyVaultUri string = keyVault.outputs.keyVaultUri
-output databaseInitStatus string = databaseInit.outputs.initStatus
+output postgresDatabaseName string = postgresDatabase.outputs.databaseName
+output storageAccountName string = storageAccount.outputs.name
+output containerAppsEnvironmentId string = containerAppsEnvironment.outputs.environmentId
+output workerContainerAppId string = containerAppsEnvironment.outputs.workerContainerAppId
+output apiIdentityPrincipalId string = apiIdentity.outputs.principalId
+output uiIdentityPrincipalId string = uiIdentity.outputs.principalId
+output workerIdentityPrincipalId string = workerIdentity.outputs.principalId

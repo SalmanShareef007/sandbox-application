@@ -53,17 +53,19 @@ infra/hosting/
 ├── main.bicep                           # Main orchestration template
 ├── modules/
 │   ├── app-service.bicep               # API + UI App Services
-│   ├── key-vault.bicep                 # Secrets management
+│   ├── key-vault-secrets.bicep         # Key Vault and secrets management
 │   ├── database-init.bicep             # Database schema setup
 │   ├── postgresql.bicep                # PostgreSQL server
 │   ├── container-apps.bicep            # Container Apps environment
 │   ├── acr.bicep                       # Container Registry
 │   ├── storage.bicep                   # Storage account
 │   ├── managed-identity.bicep          # Managed identities
-│   ├── container-apps-environment.bicep # Container Apps networking
 │   └── role-assignments.bicep          # RBAC configuration
 ├── parameters.json                      # Deployment parameters template
+├── ENVIRONMENT_SETUP.md                # Environment variables and secrets guide
+├── CONFIGURATION_GUIDE.md              # How to configure applications
 ├── COMPLETE-DEPLOYMENT-GUIDE.md        # Detailed deployment instructions
+├── .gitignore                          # Git ignore rules (Terraform + secrets)
 ├── test-deployment.ps1                 # Validation script
 ├── deploy.ps1                          # Deployment execution script
 └── deploy-one-flow.ps1                 # One-command deployment orchestrator
@@ -602,3 +604,27 @@ az bicep build --file main.bicep
 3. Set up managed identities for applications
 4. Deploy Container Apps with application images
 5. Configure monitoring and alerts via Log Analytics
+
+## 📖 Configuration & Environment Documentation
+
+After infrastructure deployment, refer to these guides for configuring your applications:
+
+- **[ENVIRONMENT_SETUP.md](./ENVIRONMENT_SETUP.md)** - Complete guide to environment variables, secrets management, and Key Vault configuration
+- **[CONFIGURATION_GUIDE.md](./CONFIGURATION_GUIDE.md)** - Step-by-step instructions for configuring applications, passing environment variables, and setting up environment-specific deployments (Dev/Staging/Prod)
+- **[COMPLETE-DEPLOYMENT-GUIDE.md](./COMPLETE-DEPLOYMENT-GUIDE.md)** - Detailed deployment instructions
+- **[.gitignore](./.gitignore)** - Git ignore rules for sensitive files (secrets, state files, local configs)
+
+## Key Vault & Secrets Management
+
+All sensitive data is stored in Azure Key Vault and accessed via managed identities:
+
+- Database credentials (username & password)
+- ACR token passwords
+- Service principal secrets
+- Application secrets
+
+See [ENVIRONMENT_SETUP.md](./ENVIRONMENT_SETUP.md) for details on:
+- Automatic secret creation during deployment
+- How to add additional secrets (e.g., ARM Client Secret)
+- Key Vault access policies and managed identity binding
+- Key Vault reference syntax for App Settings

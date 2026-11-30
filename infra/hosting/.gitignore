@@ -1,2 +1,96 @@
 main.json
+modules/*.json
+variables.ps1
 *.local.json
+
+# Terraform State Files (should NOT be in version control)
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# Terraform Cache & Lock Files
+.terraform/
+.terraform.lock.hcl
+terraform.tfstate
+terraform.tfstate.backup
+
+# Terraform Logs
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Terraform Cloud/Enterprise Specific
+.terraform.cloud
+.terraform/cloud
+
+# IDE & Editor Files
+.vscode/
+.idea/
+*.swp
+*.swo
+*.swn
+*~
+.DS_Store
+.project
+.pydevproject
+.settings/
+*.sublime-workspace
+
+# OS Specific
+Thumbs.db
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Temporary Files
+*.bak
+*.tmp
+*.temp
+*.log
+
+# Local Development Files
+local.tfvars
+local_*.tfvars
+
+# Sensitive Files
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.cer
+
+# Output Files
+*.json.out
+*.txt.out
+
+# Node/NPM (if provisioners use Node)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Python (if provisioners use Python)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+
+# CI/CD Secrets
+.env
+.env.local
+.env.*.local
+
+# Credential Files
+aws_credentials
+azure_credentials
+
+# Terraform Plan Files (can be large)
+*.tfplan
+plan.out

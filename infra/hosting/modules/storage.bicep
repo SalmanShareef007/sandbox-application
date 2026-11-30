@@ -1,3 +1,4 @@
+
 @description('Azure region for resource deployment')
 param location string
 
@@ -7,7 +8,7 @@ param name string
 @description('Resource tags')
 param tags object = {}
 
-// Deploy storage account
+// Customer-owned storage account
 resource storageAccount 'Microsoft.Storage/storageAccounts@2023-01-01' = {
   name: name
   location: location
@@ -20,12 +21,31 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2023-01-01' = {
     accessTier: 'Hot'
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
+    allowBlobPublicAccess: false
   }
 }
 
-// Create blob container for logs
-resource blobContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-01-01' = {
-  name: '${storageAccount.name}/default/container-apps-backup'
+// Blob service configuration for Terraform state recovery
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-01-01' = {
+  parent: storageAccount
+  name: 'default'
+  properties: {
+    isVersioningEnabled: true
+    deleteRetentionPolicy: {
+      enabled: true
+      days: 30
+    }
+    containerDeleteRetentionPolicy: {
+      enabled: true
+      days: 30
+    }
+  }
+}
+
+// Dedicated Terraform state container
+resource tfstateContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-01-01' = {
+  parent: blobService
+  name: 'tfstate'
   properties: {
     publicAccess: 'None'
   }
@@ -34,5 +54,4 @@ resource blobContainer 'Microsoft.Storage/storageAccounts/blobServices/container
 output id string = storageAccount.id
 output name string = storageAccount.name
 output blobEndpoint string = storageAccount.properties.primaryEndpoints.blob
-output connectionString string = 'DefaultEndpointProtocol=https;AccountName=${storageAccount.name};AccountKey=${listKeys(storageAccount.id, '2023-01-01').keys[0].value};EndpointSuffix=core.windows.net'
-
+output tfstateContainerName string = tfstateContainer.name

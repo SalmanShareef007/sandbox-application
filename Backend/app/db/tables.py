@@ -206,9 +206,15 @@ approvals = Table(
     Index("idx_approvals_decommission_request", "decommission_request_id"),
     CheckConstraint("decision IN ('approved', 'rejected', 'pending')", name="chk_approval_decision"),
     CheckConstraint(
-        "(sandbox_request_id IS NOT NULL) + (extension_request_id IS NOT NULL) + (decommission_request_id IS NOT NULL) = 1",
-        name="chk_approval_request_reference",
-    ),
+    """
+    (
+        CASE WHEN sandbox_request_id IS NOT NULL THEN 1 ELSE 0 END +
+        CASE WHEN extension_request_id IS NOT NULL THEN 1 ELSE 0 END +
+        CASE WHEN decommission_request_id IS NOT NULL THEN 1 ELSE 0 END
+    ) = 1
+    """,
+    name="chk_approval_request_reference",
+)
 )
 
 terraform_jobs = Table(
