@@ -8,7 +8,7 @@ from pathlib import Path
 
 from sqlalchemy import create_engine, event, inspect, select, text
 from sqlalchemy.engine import Connection, Engine, make_url
-from sqlalchemy.exc import OperationalError, ProgrammingError
+from sqlalchemy.exc import OperationalError
 
 from app.core.config import settings
 from app.db.errors import DataUnavailableError
@@ -156,16 +156,15 @@ def connection():
 
 
 def ensure_database() -> None:
-	"""Creates the tables on the first start only; later starts just verify them."""
+	"""Creates any missing tables on start; an already complete schema is left untouched."""
 	try:
 		with get_engine().connect() as conn:
-			conn.execute(text("SELECT 1 FROM sandbox_requests LIMIT 1"))
-		return
-	except ProgrammingError:
-		pass
+			existing = set(inspect(conn).get_table_names())
 	except OperationalError as exc:
 		logger.error("Database connection failed: %s", _first_line(exc))
 		raise DataUnavailableError() from exc
+	if {table.name for table in metadata.sorted_tables} <= existing:
+		return
 	initialize_database()
 
 

@@ -17,7 +17,9 @@ from app.integrations.terraform import azure_credential
 
 _GROUP_ID = re.compile(r"^/subscriptions/[a-z0-9-]+/resourcegroups/[a-z0-9_.()-]+$", re.IGNORECASE)
 _MANAGEMENT = "https://management.azure.com"
-_CACHE_SECONDS = 3600
+_CACHE_SECONDS = 24 * 3600
+# A manual refresh inside this window returns the cached data instead of calling Azure again.
+_MIN_REFRESH_SECONDS = 300
 _CACHE_LIMIT = 256
 _MAX_RETRIES = 2
 _MAX_INLINE_WAIT_SECONDS = 2
@@ -32,6 +34,7 @@ class CostSnapshot:
 
 
 _cache: OrderedDict[tuple[str, str], tuple[float, CostSnapshot]] = OrderedDict()
+_inventory_cache: OrderedDict[str, tuple[float, float, list[dict]]] = OrderedDict()
 _cooldowns: OrderedDict[str, float] = OrderedDict()
 _inflight: dict[tuple[str, str], Future[CostSnapshot]] = {}
 _lock = Lock()
@@ -88,7 +91,7 @@ def _billing_month() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m")
 
 
-def get_cost_snapshot(resource_id: str) -> CostSnapshot:
+def get_cost_snapshot(resource_id: str, force: bool = False) -> CostSnapshot:
     _validate_group(resource_id)
     group = resource_id.casefold()
     key = (group, _billing_month())
@@ -97,7 +100,8 @@ def get_cost_snapshot(resource_id: str) -> CostSnapshot:
         entry = _cache.get(key)
         if entry:
             _cache.move_to_end(key)
-            if entry[0] > now:
+            recent = (datetime.now(timezone.utc) - entry[1].fetched_at).total_seconds() < _MIN_REFRESH_SECONDS
+            if entry[0] > now and (not force or recent):
                 return deepcopy(entry[1])
         until = _cooldowns.get(group, 0)
         if until > now:
@@ -202,10 +206,30 @@ def _fetch_resource_costs(resource_id: str) -> dict[str, dict]:
     return costs
 
 
-def list_resource_costs(resource_id: str) -> list[dict]:
-    costs = get_cost_snapshot(resource_id).costs
+def cached_resources(resource_id: str, force: bool = False) -> list[dict]:
+    """Resource inventory, fetched from Azure at most once a day unless a refresh is requested."""
+    _validate_group(resource_id)
+    key = resource_id.casefold()
+    with _lock:
+        now = monotonic()
+        entry = _inventory_cache.get(key)
+        if entry and entry[0] > now and (not force or now - entry[1] < _MIN_REFRESH_SECONDS):
+            _inventory_cache.move_to_end(key)
+            return deepcopy(entry[2])
+    resources = list_resources(resource_id)
+    with _lock:
+        fetched = monotonic()
+        _inventory_cache[key] = (fetched + _CACHE_SECONDS, fetched, resources)
+        _inventory_cache.move_to_end(key)
+        while len(_inventory_cache) > _CACHE_LIMIT:
+            _inventory_cache.popitem(last=False)
+    return deepcopy(resources)
+
+
+def list_resource_costs(resource_id: str, force: bool = False) -> list[dict]:
+    costs = (get_cost_snapshot(resource_id, force=True) if force else get_cost_snapshot(resource_id)).costs
     return [
         {"id": resource["id"], "name": resource["name"], "type": resource["type"],
          **costs.get(resource["id"].casefold(), {"cost": None, "currency": None})}
-        for resource in list_resources(resource_id)
+        for resource in cached_resources(resource_id, force)
     ]

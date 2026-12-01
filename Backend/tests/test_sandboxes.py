@@ -166,7 +166,7 @@ def test_resource_costs_coalesce_requests_and_expire_cache(monkeypatch):
 		results = [future.result(timeout=5) for future in futures]
 	assert len(calls) == 1
 	results[0].costs["vm"]["cost"] = 100
-	now[0] += 3599
+	now[0] += service._CACHE_SECONDS - 1
 	assert service.get_cost_snapshot(group.upper()).costs["vm"]["cost"] == 5
 	assert len(calls) == 1
 	now[0] += 1
@@ -190,7 +190,7 @@ def test_expired_costs_are_served_on_throttle_but_not_across_billing_months(monk
 	monkeypatch.setattr(service, "_billing_month", lambda: month[0])
 	fresh = service.get_cost_snapshot(group)
 	assert not fresh.stale
-	now[0] += 3600
+	now[0] += service._CACHE_SECONDS
 	for _ in range(2):
 		stale = service.get_cost_snapshot(group)
 		assert stale.stale and stale.fetched_at == fresh.fetched_at

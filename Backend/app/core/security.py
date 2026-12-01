@@ -1,4 +1,5 @@
 
+import asyncio
 from functools import lru_cache
 
 import jwt
@@ -40,7 +41,8 @@ async def get_current_user(
 
     try:
         jwks_client = get_jwks_client(tenant_id)
-        signing_key = jwks_client.get_signing_key_from_jwt(token)
+        # The first call (and key rotation) fetches Microsoft's signing keys over the network.
+        signing_key = await asyncio.to_thread(jwks_client.get_signing_key_from_jwt, token)
 
         claims = jwt.decode(
             token,

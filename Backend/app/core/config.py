@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     SHARED_COST_CENTERS: list[str] = []
     EXPIRY_GRACE_DAYS: int = Field(default=7, ge=0, le=365)
     ALLOW_OWNER_ROLE_REQUESTS: bool = True
+    # One administrator can decide their own requests. Set to false when more administrators are added.
+    ALLOW_SELF_APPROVAL: bool = True
     COST_REFRESH_SECONDS: int = 3600
     COST_REFRESH_BATCH_SIZE: int = 5
     WORKER_POLL_SECONDS: int = 5

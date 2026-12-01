@@ -16,9 +16,9 @@ param customer string = ''
 @description('Database administrator username')
 param dbAdminUser string = 'sandboxadmin'
 
-@description('Database administrator password. Generated per deployment; the app reads it from Key Vault.')
+@description('Database administrator password')
 @secure()
-param dbAdminPassword string = '${newGuid()}${toUpper(uniqueString(newGuid()))}a1!'
+param dbAdminPassword string
 
 @description('Source ACR registry URL')
 param sourceAcrUrl string = 'acrsbxdev7e76e808.azurecr.io'
@@ -244,6 +244,7 @@ module appService './modules/app-service.bicep' = {
     entraApiAudience: entraApiAudience
     azureSubscriptionId: azureSubscriptionId
     hasAppInsights: !empty(appInsightsConnString)
+    customerName: customer
     terraformEnabled: terraformEnabled
     terraformStateSubscriptionId: terraformStateSubscriptionId
     terraformStateResourceGroup: terraformStateResourceGroup

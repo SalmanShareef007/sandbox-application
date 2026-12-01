@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Loader,
   Power,
+  RefreshCw,
 } from "lucide-react";
 import StatusBadge from "@/components/ui/StatusBadge";
 import Modal from "@/components/ui/Modal";
@@ -122,18 +123,24 @@ function ResourceTable({ reference }: { reference: string }) {
   const [inventoryError, setInventoryError] = useState<string | null>(null);
   const [costs, setCosts] = useState<ResourceCostSnapshot | null>(null);
   const [costError, setCostError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => { tokenRef.current = getApiToken; });
-  useEffect(() => {
-    let active = true;
+
+  // The backend serves a once-a-day cached copy; `force` asks it to fetch from Azure again.
+  const load = useCallback((force: boolean) => {
     const path = `/sandboxes/${encodeURIComponent(reference)}/resources`;
-    apiFetch<ResourceInventoryItem[]>(getToken, `${path}/inventory`)
-      .then((result) => { if (active) setResources(result); })
-      .catch((err: unknown) => { if (active) setInventoryError(err instanceof Error ? err.message : "Could not load resources."); });
-    apiFetch<ResourceCostSnapshot>(getToken, `${path}/costs`)
-      .then((result) => { if (active) setCosts(result); })
-      .catch((err: unknown) => { if (active) setCostError(err instanceof Error ? err.message : "Could not load resource costs."); });
-    return () => { active = false; };
+    const query = force ? "?refresh=true" : "";
+    setRefreshing(true);
+    const inventory = apiFetch<ResourceInventoryItem[]>(getToken, `${path}/inventory${query}`)
+      .then((result) => { setResources(result); setInventoryError(null); })
+      .catch((err: unknown) => { setInventoryError(err instanceof Error ? err.message : "Could not load resources."); });
+    const costLoad = apiFetch<ResourceCostSnapshot>(getToken, `${path}/costs${query}`)
+      .then((result) => { setCosts(result); setCostError(null); })
+      .catch((err: unknown) => { setCostError(err instanceof Error ? err.message : "Could not load resource costs."); });
+    return Promise.all([inventory, costLoad]).finally(() => setRefreshing(false));
   }, [getToken, reference]);
+
+  useEffect(() => { void load(false); }, [load]);
 
   const exportResources = () => {
     if (!resources?.length) return;
@@ -156,7 +163,10 @@ function ResourceTable({ reference }: { reference: string }) {
         resources === null ? <p role="status" className="text-sm text-muted">Loading Azure resources...</p> :
         resources.length === 0 ? <p className="text-sm text-muted">No deployed resources found.</p> :
         <>
-          <div className="mb-3 flex justify-end">
+          <div className="mb-3 flex items-center justify-end gap-4">
+            <button type="button" onClick={() => void load(true)} disabled={refreshing} className="inline-flex items-center gap-2 text-sm font-medium text-accent disabled:opacity-50">
+              <RefreshCw size={16} aria-hidden="true" className={refreshing ? "animate-spin" : ""} /> Refresh
+            </button>
             <button type="button" onClick={exportResources} className="inline-flex items-center gap-2 text-sm font-medium text-accent">
               <Download size={16} aria-hidden="true" /> Export CSV
             </button>

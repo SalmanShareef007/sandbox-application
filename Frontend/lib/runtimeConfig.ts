@@ -4,6 +4,7 @@ type RuntimeConfig = {
   redirectUri: string;
   apiScope: string;
   apiBaseUrl: string;
+  customerName: string;
 };
 
 declare global {
@@ -24,5 +25,6 @@ export function runtimeConfig(): RuntimeConfig {
     redirectUri: injected?.NEXT_PUBLIC_REDIRECT_URI || process.env.NEXT_PUBLIC_REDIRECT_URI || "",
     apiScope: injected?.NEXT_PUBLIC_API_SCOPE || process.env.NEXT_PUBLIC_API_SCOPE || "",
     apiBaseUrl: injected?.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000",
+    customerName: injected?.NEXT_PUBLIC_CUSTOMER_NAME || process.env.NEXT_PUBLIC_CUSTOMER_NAME || "",
   };
 }

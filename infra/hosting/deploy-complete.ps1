@@ -17,6 +17,8 @@ param(
     [string]$Customer,
     [string]$AcrUsername,
     [securestring]$AcrPassword,
+    [string]$DbAdminUser,
+    [securestring]$DbAdminPassword,
 
     # Tags required by subscription policies on resource groups.
     [string]$CreatedBy = $env:USERNAME,
@@ -48,6 +50,7 @@ $overrides = @{
     ACR_URL               = $AcrUrl
     CUSTOMER              = $Customer
     ACR_USERNAME          = $AcrUsername
+    DB_ADMIN_USER         = $DbAdminUser
     ENTRA_TENANT_ID       = $EntraTenantId
     ENTRA_CLIENT_ID       = $EntraClientId
     ENTRA_API_AUDIENCE    = $EntraApiAudience
@@ -57,10 +60,13 @@ foreach ($name in $overrides.Keys) {
 }
 if ($EntraClientSecret) { $ENTRA_CLIENT_SECRET = ConvertFrom-Secure $EntraClientSecret }
 if ($AcrPassword) { $ACR_PASSWORD = ConvertFrom-Secure $AcrPassword }
+if ($DbAdminPassword) { $DB_ADMIN_PASSWORD = ConvertFrom-Secure $DbAdminPassword }
+if ([string]::IsNullOrWhiteSpace($DB_ADMIN_USER)) { $DB_ADMIN_USER = "sandboxadmin" }
 
 # Prompt (hidden) for secrets that were not supplied anywhere.
 if ([string]::IsNullOrWhiteSpace($ENTRA_CLIENT_SECRET)) { $ENTRA_CLIENT_SECRET = ConvertFrom-Secure (Read-Host "Entra app client secret" -AsSecureString) }
 if ([string]::IsNullOrWhiteSpace($ACR_PASSWORD)) { $ACR_PASSWORD = ConvertFrom-Secure (Read-Host "ACR token password" -AsSecureString) }
+if ([string]::IsNullOrWhiteSpace($DB_ADMIN_PASSWORD)) { $DB_ADMIN_PASSWORD = ConvertFrom-Secure (Read-Host "Database admin password (min 12 chars, upper, lower, digit)" -AsSecureString) }
 
 # Terraform and the Azure SDK use the same app registration as sign-in; the ARM_* names are what they read.
 $ARM_CLIENT_ID = $ENTRA_CLIENT_ID
@@ -132,8 +138,14 @@ foreach ($guidName in @("DEPLOYMENT_TENANT_ID", "AZURE_SUBSCRIPTION_ID", "ENTRA_
 # The service principal's object ID (not its client ID) is what the state storage role needs.
 $armPrincipalId = ""
 if ($ARM_TENANT_ID -eq $DEPLOYMENT_TENANT_ID) {
-    $lookup = az ad sp show --id $ARM_CLIENT_ID --query id --output tsv 2>$null
-    if ($LASTEXITCODE -eq 0 -and $lookup) { $armPrincipalId = $lookup.Trim() }
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $lookup = az ad sp show --id $ARM_CLIENT_ID --query id --output tsv 2>$null
+        if ($LASTEXITCODE -eq 0 -and $lookup) { $armPrincipalId = $lookup.Trim() }
+    }
+    catch { }
+    finally { $ErrorActionPreference = $previousPreference }
 }
 if (-not $armPrincipalId) {
     Write-Host "Could not resolve the service principal object ID; assign it Storage Blob Data Contributor on the state storage account manually." -ForegroundColor Yellow
@@ -232,7 +244,7 @@ Write-Host "Bicep compilation successful." -ForegroundColor Green
 # 8. Prepare PostgreSQL firewall rules
 # ------------------------------------------------------------
 
-$firewallRules = @()
+$firewallRules = @(@{ name = "AllowAzureServices"; startIpAddress = "0.0.0.0"; endIpAddress = "0.0.0.0" })
 
 if ($null -ne $POSTGRES_FIREWALL_RULES) {
     $firewallRules = @($POSTGRES_FIREWALL_RULES)
@@ -261,6 +273,14 @@ $parameters = @{
 
         acrTokenUsername = @{
             value = $ACR_USERNAME
+        }
+
+        dbAdminUser = @{
+            value = $DB_ADMIN_USER
+        }
+
+        dbAdminPassword = @{
+            value = $DB_ADMIN_PASSWORD
         }
 
         acrTokenPassword = @{

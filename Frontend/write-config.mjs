@@ -8,6 +8,7 @@ const keys = [
   "NEXT_PUBLIC_REDIRECT_URI",
   "NEXT_PUBLIC_API_SCOPE",
   "NEXT_PUBLIC_API_BASE_URL",
+  "NEXT_PUBLIC_CUSTOMER_NAME",
 ];
 
 const config = Object.fromEntries(keys.map((key) => [key, process.env[key] || ""]));

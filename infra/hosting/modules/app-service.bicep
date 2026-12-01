@@ -59,6 +59,9 @@ param azureSubscriptionId string
 @description('Whether an Application Insights connection string was stored in Key Vault')
 param hasAppInsights bool = false
 
+@description('Customer name shown in the UI navbar')
+param customerName string = ''
+
 @description('Enable Terraform operations')
 param terraformEnabled bool
 
@@ -219,6 +222,10 @@ resource uiAppService 'Microsoft.Web/sites@2023-01-01' = {
         {
           name: 'NEXT_PUBLIC_API_SCOPE'
           value: 'api://${entraApiAudience}/access_as_user'
+        }
+        {
+          name: 'NEXT_PUBLIC_CUSTOMER_NAME'
+          value: toUpper(customerName)
         }
         {
           name: 'NEXT_PUBLIC_API_BASE_URL'

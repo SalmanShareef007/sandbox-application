@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Download, Flag, Search, SearchX } from "lucide-react";
+import { Download, Flag, RotateCw, Search, SearchX } from "lucide-react";
 import { downloadCsv } from "@/lib/csv";
 import StatusBadge from "@/components/ui/StatusBadge";
 import Skeleton from "@/components/ui/Skeleton";
@@ -35,7 +35,7 @@ const selectCls =
 
 export default function AdminSandboxesPage() {
   const money = useMoney();
-  const { adminRequests: all, isLoading, flagCleanup, configuration } = useSandboxes();
+  const { adminRequests: all, isLoading, flagCleanup, retryProvisioning, configuration } = useSandboxes();
   const [cleanup, setCleanup] = useState<Sandbox | null>(null);
   const [status, setStatus] = useState<StatusFilter>("All");
   const [unit, setUnit] = useState("All");
@@ -263,7 +263,12 @@ export default function AdminSandboxesPage() {
                       )}
                     </td>
                     <td className="px-6 py-4">
-                      {s.status === "Decommissioned" ? null : s.cleanupFlagged ? (
+                      {s.status === "Failed" || s.failedOperation ? (
+                        <button onClick={() => void retryProvisioning(s.id)} className="inline-flex items-center gap-2 text-sm text-accent">
+                          <RotateCw size={16} />
+                          Retry {s.failedOperation ?? "provisioning"}
+                        </button>
+                      ) : s.status === "Decommissioned" ? null : s.cleanupFlagged ? (
                         <p className="text-xs text-muted">Flagged; eligible {s.cleanupEligibleOn}</p>
                       ) : s.cleanupAvailable ? (
                         <button onClick={() => setCleanup(s)} className="inline-flex items-center gap-2 text-sm text-accent">

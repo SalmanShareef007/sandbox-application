@@ -49,7 +49,7 @@ class ApprovalService:
 
     @staticmethod
     def _prevent_self_approval(request: dict, admin_claims: dict) -> None:
-        if is_owner(request, admin_claims):
+        if not settings.ALLOW_SELF_APPROVAL and is_owner(request, admin_claims):
             raise SandboxError("You cannot approve your own request.", 403)
 
     # --------------------------------------------------
@@ -279,7 +279,10 @@ class ApprovalService:
             request = get_request_or_404(sandbox_reference)
             cls._prevent_self_approval(request, admin_claims)
             requires_owner_consent = decommission.get("source") == "admin-consent"
-            if not requires_owner_consent and decommission.get("requested_by_user_id") == admin_claims.get("oid"):
+            if (
+                not settings.ALLOW_SELF_APPROVAL and not requires_owner_consent
+                and decommission.get("requested_by_user_id") == admin_claims.get("oid")
+            ):
                 raise SandboxError("You cannot approve a decommission request you submitted.", 403)
             if requires_owner_consent and not decommission.get("owner_accepted"):
                 raise SandboxError("The sandbox owner must agree before decommission can be approved.", 409)

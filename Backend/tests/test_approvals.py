@@ -42,7 +42,9 @@ def test_approval_and_queue_commit_together(request_record):
 	assert jobs[0]["id"] == request["operation_id"]
 
 
-def test_self_approval_is_rejected(request_record):
+def test_self_approval_is_rejected_when_disabled(request_record, monkeypatch):
+	from app.core.config import settings
+	monkeypatch.setattr(settings, "ALLOW_SELF_APPROVAL", False)
 	with pytest.raises(sandbox_service.SandboxError) as error:
 		ApprovalService.approve_request(request_record, OWNER)
 	assert error.value.status_code == 403

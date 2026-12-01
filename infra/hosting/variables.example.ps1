@@ -13,6 +13,10 @@ $ACR_URL      = "<registry>.azurecr.io"
 $ACR_USERNAME = "<token-name>"
 $ACR_PASSWORD = "<token-password>"
 
+# Database admin login (password auth). Leave the password empty to be prompted.
+$DB_ADMIN_USER     = "sandboxadmin"
+$DB_ADMIN_PASSWORD = "<db-password>"
+
 # App registration used for sign-in, Terraform and the Azure SDK (one registration, one secret)
 $ENTRA_TENANT_ID     = "00000000-0000-0000-0000-000000000000"
 $ENTRA_CLIENT_ID     = "00000000-0000-0000-0000-000000000000"
