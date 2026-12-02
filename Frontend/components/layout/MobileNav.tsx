@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { NavSections } from "@/components/layout/Sidebar";
+import BrandName from "@/components/layout/BrandName";
 
 export default function MobileNav() {
   const pathname = usePathname();
@@ -48,7 +49,7 @@ export default function MobileNav() {
           }`}
         >
           <div className="flex items-center justify-between px-2 py-4">
-            <p className="text-lg font-bold text-foreground">Azure Sandbox</p>
+            <p className="text-lg font-bold text-foreground"><BrandName /></p>
             <button
               onClick={close}
               aria-label="Close menu"

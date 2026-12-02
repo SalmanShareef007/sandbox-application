@@ -2,12 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import MobileNav from "@/components/layout/MobileNav";
 import ProfileMenu from "@/components/layout/ProfileMenu";
 import { useRole } from "@/hooks/useRole";
-import { runtimeConfig } from "@/lib/runtimeConfig";
 const titles: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/requests/new": "New sandbox request",
@@ -25,9 +23,6 @@ const titles: Record<string, string> = {
 export default function Topbar() {
   const pathname = usePathname();
   const { isAdmin, ready } = useRole();
-  // Read after mount so the server-rendered HTML and the first client render match.
-  const [customer, setCustomer] = useState("");
-  useEffect(() => { setCustomer(runtimeConfig().customerName); }, []);
   const title =
     titles[pathname] ?? (pathname.startsWith("/sandboxes/") ? "Sandbox details" : "");
 
@@ -35,9 +30,6 @@ export default function Topbar() {
     <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-border bg-surface/95 px-5 backdrop-blur md:px-8">
       <div className="flex items-center gap-3">
         <MobileNav />
-        {customer && (
-          <span className="rounded-md bg-accent px-3 py-1 text-sm font-bold tracking-wide text-white">{customer}</span>
-        )}
         <h1 className="text-lg font-bold text-foreground">{title}</h1>
       </div>
 
