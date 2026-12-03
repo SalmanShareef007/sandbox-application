@@ -1,0 +1,91 @@
+/* Xencia theme: Forest Dashboard palette. Deep forest-teal surfaces with yellow / lime / teal / mint data colors. */
+
+/* Light mode: quiet sage-neutral workspace, deep forest green accent */
+[data-customer="xencia"] {
+  color-scheme: light;
+
+  --background: #f1f4f1;
+  --foreground: #14211c;
+
+  --surface: #ffffff;
+  --surface-2: #e7ece7;
+  --border: #d6ddd7;
+  --muted: #5d6b63;
+
+  --accent: #2e6b4f;
+  --accent-light: #3f8564;
+  --accent-dark: #1f4d38;
+  --accent-foreground: #ffffff;
+
+  --brand-yellow: #d8d23a;
+  --brand-lime: #8fae2a;
+  --brand-cyan: #2a9d94;
+  --brand-mint: #7fcfc0;
+  --brand-olive: #6f7f1a;
+  --brand-magenta: #c2185b;
+
+  --cream: #ebf0ec;
+
+  --card-radius: 14px;
+  --card-shadow: 0 1px 2px rgba(20, 33, 28, 0.05), 0 4px 14px rgba(20, 33, 28, 0.06);
+  --accent-glow: 0 2px 8px rgba(46, 107, 79, 0.18);
+}
+
+/* Dark mode: near-black forest teal, electric yellow accent */
+[data-customer="xencia"][data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0b1514;
+  --foreground: #eef6f3;
+
+  --surface: #142120;
+  --surface-2: #1b2c2b;
+  --border: #2a3d3b;
+  --muted: #8ea6a2;
+
+  --accent: #eef25a;
+  --accent-light: #f6f98c;
+  --accent-dark: #c9ce2e;
+  --accent-foreground: #0b1514;
+
+  --brand-yellow: #f2f56b;
+  --brand-lime: #b5d334;
+  --brand-cyan: #36b8ae;
+  --brand-mint: #9eeadf;
+  --brand-olive: #8a9a1c;
+  --brand-magenta: #ff4f94;
+
+  --cream: #0f1c1b;
+
+  --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --accent-glow: 0 6px 18px rgba(238, 242, 90, 0.18);
+}
+
+/* If data-customer is on <html>, use the first selector.
+   If it's on <body> itself, swap to: body[data-customer="xencia"] */
+[data-customer="xencia"] body,
+body[data-customer="xencia"] {
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+[data-customer="xencia"] .card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, var(--radius-card));
+  box-shadow: var(--card-shadow);
+}
+
+[data-customer="xencia"] .bg-accent-gradient {
+  background: linear-gradient(135deg, var(--accent-light), var(--accent));
+  color: var(--accent-foreground);
+}
+
+.bg-chart-gradient {
+  background: linear-gradient(
+    90deg,
+    var(--brand-yellow),
+    var(--brand-lime),
+    var(--brand-cyan),
+    var(--brand-mint)
+  );
+}

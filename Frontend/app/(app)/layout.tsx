@@ -1,6 +1,7 @@
 import AuthGuard from "@/components/auth/AuthGuard";
 import Sidebar from "@/components/layout/Sidebar";
 import Topbar from "@/components/layout/Topbar";
+import Footer from "@/components/layout/Footer";
 import ChatWidget from "@/components/chat/ChatWidget";
 import { SandboxProvider } from "@/components/providers/SandboxProvider";
 import { ToastProvider } from "@/components/providers/ToastProvider";
@@ -14,6 +15,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="flex min-w-0 flex-1 flex-col">
               <Topbar />
               <main className="flex-1 p-5 md:p-8">{children}</main>
+              <Footer />
             </div>
             <ChatWidget />
           </div>

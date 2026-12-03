@@ -1,72 +1,12 @@
-
 @import "tailwindcss";
 
-/* Tailwind dark mode */
+/* Default colors come from default.css; each customer file only overrides them under [data-customer="<name>"]. */
+@import "../themes/default.css";
+@import "../themes/harris.css";
+@import "../themes/xencia.css";
+
+/* lets Tailwind's dark: prefix follow our data-theme attribute */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
-
-/* =========================================
-   HARRIS BRAND - LIGHT MODE (DEFAULT)
-========================================= */
-
-:root {
-  color-scheme: light;
-
-  --background: #F5F8FA;
-  --foreground: #172E38;
-
-  --surface: #FFFFFF;
-  --surface-2: #EDF3F5;
-  --border: #DCE6E9;
-  --muted: #687D85;
-
-  /* Harris-inspired teal */
-  --accent: #087F91;
-  --accent-light: #25A6B8;
-  --accent-dark: #066575;
-
-  /* Supporting colors */
-  --cream: #F2F7F8;
-  --brand-cyan: #55BDCF;
-  --brand-lime: #B7CE63;
-  --brand-magenta: #CC5280;
-  --brand-yellow: #E9CB54;
-
-  --card-shadow: 0 4px 18px rgba(19, 54, 65, 0.07);
-}
-
-/* =========================================
-   HARRIS BRAND - DARK MODE
-========================================= */
-
-[data-theme="dark"] {
-  color-scheme: dark;
-
-  --background: #081F27;
-  --foreground: #EDF6F8;
-
-  --surface: #102D36;
-  --surface-2: #173943;
-  --border: #28515C;
-  --muted: #A2BAC1;
-
-  /* Brighter teal for dark backgrounds */
-  --accent: #39B6C7;
-  --accent-light: #69CFDB;
-  --accent-dark: #16899A;
-
-  /* Supporting colors */
-  --cream: #15333C;
-  --brand-cyan: #69CFDB;
-  --brand-lime: #B7CE63;
-  --brand-magenta: #E2769D;
-  --brand-yellow: #E9CB54;
-
-  --card-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
-}
-
-/* =========================================
-   TAILWIND THEME MAPPING
-========================================= */
 
 @theme inline {
   --color-background: var(--background);
@@ -79,44 +19,27 @@
   --color-accent: var(--accent);
   --color-accent-light: var(--accent-light);
   --color-accent-dark: var(--accent-dark);
-
+  --color-accent-foreground: var(--accent-foreground);
   --color-brand-cyan: var(--brand-cyan);
   --color-brand-lime: var(--brand-lime);
   --color-brand-magenta: var(--brand-magenta);
   --color-brand-yellow: var(--brand-yellow);
+  --color-brand-mint: var(--brand-mint);
+  --color-brand-olive: var(--brand-olive);
 
   --color-cream: var(--cream);
   --color-muted: var(--muted);
 
-  --radius-card: 8px;
-
+  --radius-card: var(--card-radius);
   --shadow-card: var(--card-shadow);
-
-  --shadow-accent:
-    0 5px 16px color-mix(in srgb, var(--accent) 22%, transparent);
+  --shadow-accent: var(--accent-glow);
 
   --font-sans: var(--font-montserrat);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* =========================================
-   GLOBAL STYLES
-========================================= */
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-montserrat), sans-serif;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
-}
-
-/* Primary buttons and active navigation */
-.bg-accent-gradient {
-  background: linear-gradient(
-    135deg,
-    var(--accent),
-    var(--accent-dark)
-  );
 }

@@ -14,13 +14,16 @@ export const metadata: Metadata = {
 };
 export const instant = false;
 
-// Runs before paint so the saved theme applies without a flash.
+// Runs before paint so the saved theme and customer palette apply without a flash.
 const themeScript = `
 (function () {
   try {
     var t = localStorage.getItem("theme");
     if (!t) t = "light";
     document.documentElement.setAttribute("data-theme", t);
+    var cfg = window.__APP_CONFIG__ || {};
+    var c = (cfg.NEXT_PUBLIC_CUSTOMER_NAME || ${JSON.stringify(process.env.NEXT_PUBLIC_CUSTOMER_NAME || "")}).toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (c) document.documentElement.setAttribute("data-customer", c);
   } catch (e) {}
 })();
 `;

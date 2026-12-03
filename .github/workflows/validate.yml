@@ -28,9 +28,10 @@ jobs:
 
       - name: Prepare image names
         run: |
-          customer="$(echo "$CUSTOMER" | tr '[:upper:]' '[:lower:]')"
+          # Accepts any casing or spacing, e.g. "Harris ", "SAINT & MASTERS" -> harris, saint-masters.
+          customer="$(echo "$CUSTOMER" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
           if ! echo "$customer" | grep -Eq '^[a-z0-9][a-z0-9-]{0,40}$'; then
-            echo "Customer must be lowercase letters, digits or hyphens." >&2
+            echo "Customer name must contain letters or digits." >&2
             exit 1
           fi
           registry="${ACR_NAME}.azurecr.io/${customer}"
@@ -60,7 +61,7 @@ jobs:
             -t "$REGISTRY/sandbox-worker:${{ github.run_id }}" \
             -t "$REGISTRY/sandbox-worker:latest" .
 
-      # The UI image is generic: sign-in values are read from the App Service environment at startup.
+      # The UI image is generic: the customer name and sign-in values come from the App Service settings (set by infra/hosting).
       - name: Build Frontend UI image
         env:
           DOCKER_BUILDKIT: 1

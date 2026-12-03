@@ -37,7 +37,7 @@ export default function Topbar() {
         {ready && !isAdmin && (
           <Link
             href="/requests/new"
-            className="flex items-center gap-2 rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-accent transition hover:bg-accent-dark"
+            className="flex items-center gap-2 rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground shadow-accent transition hover:bg-accent-dark"
           >
             <Plus size={16} />
             New request

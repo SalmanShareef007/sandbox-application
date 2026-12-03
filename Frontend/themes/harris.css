@@ -1,0 +1,64 @@
+/* HARRIS theme: teal brand palette, applied under [data-customer="harris"]. */
+
+/* Light mode */
+[data-customer="harris"] {
+  color-scheme: light;
+
+  --background: #f5f8fa;
+  --foreground: #172e38;
+
+  --surface: #ffffff;
+  --surface-2: #edf3f5;
+  --border: #dce6e9;
+  --muted: #687d85;
+
+  --accent: #087f91;
+  --accent-light: #25a6b8;
+  --accent-dark: #066575;
+  --accent-foreground: #ffffff;
+
+  --cream: #f2f7f8;
+  --brand-cyan: #55bdcf;
+  --brand-lime: #b7ce63;
+  --brand-magenta: #cc5280;
+  --brand-yellow: #e9cb54;
+
+  --card-radius: 8px;
+  --card-shadow: 0 4px 18px rgba(19, 54, 65, 0.07);
+  --accent-glow: 0 5px 16px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* Dark mode */
+[data-customer="harris"][data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #081f27;
+  --foreground: #edf6f8;
+
+  --surface: #102d36;
+  --surface-2: #173943;
+  --border: #28515c;
+  --muted: #a2bac1;
+
+  --accent: #39b6c7;
+  --accent-light: #69cfdb;
+  --accent-dark: #16899a;
+  --accent-foreground: #081f27;
+
+  --cream: #15333c;
+  --brand-cyan: #69cfdb;
+  --brand-lime: #b7ce63;
+  --brand-magenta: #e2769d;
+  --brand-yellow: #e9cb54;
+
+  --card-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+}
+
+[data-customer="harris"] body {
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+[data-customer="harris"] .bg-accent-gradient {
+  background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+  color: var(--accent-foreground);
+}

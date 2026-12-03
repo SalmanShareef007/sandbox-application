@@ -7,6 +7,6 @@ import { runtimeConfig } from "@/lib/runtimeConfig";
 export default function BrandName() {
   // Read after mount so the server-rendered HTML and the first client render match.
   const [customer, setCustomer] = useState("");
-  useEffect(() => { setCustomer(runtimeConfig().customerName); }, []);
-  return <>{customer ? `${customer} Sandbox` : "Azure Sandbox"}</>;
+  useEffect(() => { setCustomer(runtimeConfig().customerName.trim().replace(/\s+/g, " ").toUpperCase()); }, []);
+  return <>{customer ? `${customer.toUpperCase()} SANDBOX` : "AZURE SANDBOX"}</>;
 }

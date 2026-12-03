@@ -110,7 +110,7 @@ export default function LoginClient() {
           <button
             onClick={login}
             disabled={busy}
-            className="mt-8 flex w-full items-center justify-center gap-2 rounded-md bg-accent px-6 py-3.5 font-semibold text-white shadow-accent transition hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-8 flex w-full items-center justify-center gap-2 rounded-md bg-accent px-6 py-3.5 font-semibold text-accent-foreground shadow-accent transition hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Lock size={16} />
             {busy ? "Please wait..." : "Sign in with Microsoft"}
